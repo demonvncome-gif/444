@@ -34,6 +34,7 @@
         
         #top-info { top: 10px; right: 10px; color: #fff; font-family: monospace; text-align: right; line-height: 1.4; }
         #room-info { background: rgba(0,0,0,0.6); padding: 5px; border-radius: 5px; color: #00e1ff; font-weight: bold; margin-bottom: 5px; text-align: right; font-size: 11px; }
+        #btn-copy-link { background: #00e1ff; color: #000; border: none; padding: 4px 8px; font-weight: bold; border-radius: 3px; cursor: pointer; margin-top: 4px; font-size: 11px; width: 100%; display: none; }
         #difficulty-select { background: #111622; color: #fff; border: 1px solid #fff; padding: 3px; font-size: 12px; border-radius: 3px; margin-top: 5px; pointer-events: auto; }
         #ammo-display { color: #00ffaa; font-size: 16px; font-weight: bold; }
         #status-msg { color: #ffaa00; font-size: 14px; font-family: monospace; }
@@ -68,7 +69,10 @@
     </div>
 
     <div id="top-info" class="hud game-hud">
-        <div id="room-info">انتظر...</div>
+        <div id="room-info">
+            <div id="room-text">انتظر...</div>
+            <button id="btn-copy-link">نسخ رابط الدعوة 🔗</button>
+        </div>
         <div id="score">أنت: 0 | البوتات: 0</div>
         <div id="weapon">السلاح: Pistol</div>
         <div id="ammo-display">الرصاص: 7 / 7</div>
@@ -105,6 +109,7 @@
         let enemyMesh = null;
         let enemyHpBar = null;
         let enemyHealth = 100;
+        let generatedInviteLink = "";
         const urlParams = new URLSearchParams(window.location.search);
         const targetRoomId = urlParams.get('room'); 
 
@@ -222,15 +227,29 @@
             scene.add(sprite); damageTexts.push({ sprite: sprite, age: 0 });
         }
 
-        // --- نظام أونلاين نظيف ومضمون بدون تهنيج ---
+        // --- إصلاح وتطوير نظام الاتصال ليتوافق مع أمان المتصفح و GitHub Pages بالكامل ---
         function setupOnlineSystem() {
-            peer = new Peer();
+            peer = new Peer({
+                host: 'peerjs.com',
+                port: 443,
+                secure: true,
+                pingInterval: 5000
+            });
 
             peer.on('open', (id) => {
                 document.getElementById('status-msg').innerText = "السيرفر جاهز للعب! 🟢";
                 let currentUrl = window.location.href.split('?')[0];
-                let inviteLink = `${currentUrl}?room=${id}`;
-                document.getElementById('room-info').innerHTML = `<span style="font-size:10px; word-break:break-all; background:#000; padding:3px; display:block; border-radius:3px;">رابط صديقك: ${inviteLink}</span>`;
+                generatedInviteLink = `${currentUrl}?room=${id}`;
+                
+                document.getElementById('room-text').innerText = "تم إنشاء الغرفة بنجاح";
+                let copyBtn = document.getElementById('btn-copy-link');
+                copyBtn.style.display = 'block';
+                
+                copyBtn.onclick = function() {
+                    navigator.clipboard.writeText(generatedInviteLink);
+                    copyBtn.innerText = "تم نسخ الرابط! 🔥";
+                    setTimeout(() => { copyBtn.innerText = "نسخ رابط الدعوة 🔗"; }, 2000);
+                };
                 
                 if (targetRoomId) {
                     document.getElementById('status-msg').innerText = "جاري الدخول لغرفة صديقك... ⚔️";
@@ -250,7 +269,7 @@
         }
 
         function connectToFriend(friendId) {
-            conn = peer.connect(friendId);
+            conn = peer.connect(friendId, { reliable: true });
             handleIncomingData();
         }
 
@@ -258,7 +277,8 @@
             conn.on('open', () => {
                 isMultiplayer = true;
                 document.getElementById('status-msg').innerText = "تم الاتصال بالصديق بنجاح! 🎉";
-                document.getElementById('room-info').innerText = "المواجهة بدأت ⚔️";
+                document.getElementById('room-text').innerText = "المواجهة بدأت ⚔️";
+                document.getElementById('btn-copy-link').style.display = 'none';
                 
                 // إخفاء البوتات فوراً عند دخول صديقك
                 bots.forEach(b => scene.remove(b.mesh));
